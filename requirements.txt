@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pymysql
+python-dotenv
+certifi
+requests
+PyJWT
+python-multipart
