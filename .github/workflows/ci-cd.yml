@@ -1,0 +1,66 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: 1. Lint və testlər
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu yüklə
+        uses: actions/checkout@v4
+
+      - name: Python qur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Paketləri quraşdır
+        run: pip install -r requirements-dev.txt
+
+      - name: Kod keyfiyyəti (flake8)
+        run: flake8 .
+
+      - name: Avtomatik testlər (pytest)
+        run: pytest -v
+
+  docker:
+    name: 2. Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Kodu yüklə
+        uses: actions/checkout@v4
+
+      - name: Docker Buildx qur
+        uses: docker/setup-buildx-action@v3
+
+      - name: GitHub Container Registry-yə giriş
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image adı və teqləri
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+
+      - name: Image-i yığ və yayımla
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
